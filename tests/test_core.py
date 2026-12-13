@@ -63,6 +63,7 @@ def test_returns_only_nondominated_plans_with_deterministic_order():
 @pytest.mark.parametrize("kwargs", [
     {"capacity_kwh": float("nan")},
     {"start_kwh": 41},
+    {"capacity_kwh": 10**1000},
     {"reserve_kwh": 25},
     {"charging_efficiency": 0},
     {"charge_curve": (ChargeCurveBand(0.8, 40),)},
@@ -70,6 +71,24 @@ def test_returns_only_nondominated_plans_with_deterministic_order():
 def test_vehicle_rejects_invalid_values(kwargs):
     with pytest.raises(ValueError):
         vehicle(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("capacity_kwh", True),
+        ("start_kwh", False),
+        ("consumption_kwh_per_mile", True),
+        ("charging_efficiency", True),
+        ("charge_curve", True),
+    ],
+)
+def test_vehicle_rejects_boolean_numeric_values(field, value):
+    with pytest.raises(ValueError):
+        if field == "charge_curve":
+            ChargeCurveBand(value, 40)
+        else:
+            vehicle(**{field: value})
 
 
 def test_route_rejects_duplicate_ids_unsorted_sites_and_bad_time():

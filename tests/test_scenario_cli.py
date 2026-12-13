@@ -42,3 +42,13 @@ def test_scenario_rejects_unknown_fields_and_nonstandard_nan(tmp_path):
     path.write_text('{"route": NaN}')
     with pytest.raises(ValueError, match="non-standard"):
         load_scenario(path)
+
+
+def test_scenario_rejects_boolean_numeric_values(tmp_path):
+    source = json.loads((ROOT / "examples" / "demo.json").read_text())
+    source["vehicle"]["capacity_kwh"] = True
+    path = tmp_path / "boolean-number.json"
+    path.write_text(json.dumps(source))
+
+    with pytest.raises(ValueError, match="capacity_kwh must be a finite number"):
+        load_scenario(path)
