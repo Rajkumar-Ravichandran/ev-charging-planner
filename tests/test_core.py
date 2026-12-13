@@ -1,0 +1,120 @@
+import math
+
+import pytest
+
+from ev_charging_planner.core import ChargeCurveBand, Route, Station, Vehicle, plan_route
+
+
+def vehicle(**overrides):
+    values = dict(
+        capacity_kwh=40,
+        start_kwh=24,
+        reserve_kwh=4,
+        consumption_kwh_per_mile=0.4,
+        max_charge_kw=120,
+        charging_efficiency=0.8,
+        charge_curve=(ChargeCurveBand(0.5, 80), ChargeCurveBand(1.0, 40)),
+    )
+    values.update(overrides)
+    return Vehicle(**values)
+
+
+def station(name="s", mile=40, drive=40, power=100, price=0.5, carbon=300, overhead=5):
+    return Station(name, mile, drive, power, price, carbon, overhead)
+
+
+def test_feasible_charge_calculations_respect_efficiency_curve_and_overhead():
+    route = Route(80, 80, (station(mile=40),))
+    plans = plan_route(route, vehicle(), energy_quantum_kwh=2)
+    assert plans
+    for plan in plans:
+        assert plan.destination_kwh >= 4
+        assert all(stop.arrival_kwh >= 4 for stop in plan.stops)
+    stop = next(p.stops[0] for p in plans if p.stops)
+    assert stop.battery_added_kwh == pytest.approx(stop.departure_kwh - stop.arrival_kwh)
+    assert stop.grid_energy_kwh == pytest.approx(stop.battery_added_kwh / 0.8)
+    assert stop.cost == pytest.approx(stop.grid_energy_kwh * 0.5)
+    assert stop.carbon_kg == pytest.approx(stop.grid_energy_kwh * 300 / 1000)
+    assert stop.charge_minutes >= 5
+
+
+def test_reserve_is_enforced_on_each_leg_and_infeasible_route_is_empty():
+    # Full battery cannot bridge the first leg with the required reserve.
+    route = Route(100, 100, (station(mile=80),))
+    assert plan_route(route, vehicle(start_kwh=20), energy_quantum_kwh=2) == ()
+
+
+def test_unreachable_gap_between_stations_is_infeasible():
+    route = Route(180, 180, (station("a", 60), station("b", 120, 120)))
+    assert plan_route(route, vehicle(), energy_quantum_kwh=2) == ()
+
+
+def test_returns_only_nondominated_plans_with_deterministic_order():
+    route = Route(80, 80, (station(price=0.1, carbon=900, power=30), station("clean", 50, 50, 120, 0.8, 50, 0)))
+    plans = plan_route(route, vehicle(start_kwh=24), energy_quantum_kwh=2)
+    assert plans
+    for i, a in enumerate(plans):
+        for j, b in enumerate(plans):
+            if i != j:
+                assert not (a.cost <= b.cost and a.carbon_kg <= b.carbon_kg and a.elapsed_minutes <= b.elapsed_minutes and (a.cost < b.cost or a.carbon_kg < b.carbon_kg or a.elapsed_minutes < b.elapsed_minutes))
+    assert plans == plan_route(route, vehicle(start_kwh=24), energy_quantum_kwh=2)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"capacity_kwh": float("nan")},
+    {"start_kwh": 41},
+    {"reserve_kwh": 25},
+    {"charging_efficiency": 0},
+    {"charge_curve": (ChargeCurveBand(0.8, 40),)},
+])
+def test_vehicle_rejects_invalid_values(kwargs):
+    with pytest.raises(ValueError):
+        vehicle(**kwargs)
+
+
+def test_route_rejects_duplicate_ids_unsorted_sites_and_bad_time():
+    with pytest.raises(ValueError, match="unique"):
+        Route(100, 100, (station("x", 20, 20), station("x", 40, 40)))
+    with pytest.raises(ValueError, match="ordered"):
+        Route(100, 100, (station("later", 50, 50), station("earlier", 30, 30)))
+    with pytest.raises(ValueError, match="nondecreasing"):
+        Route(100, 100, (station("a", 30, 40), station("b", 50, 20)))
+
+
+def test_energy_quantum_rounding_is_conservative():
+    route = Route(40, 40, ())
+    v = vehicle(capacity_kwh=20, start_kwh=20, reserve_kwh=4, consumption_kwh_per_mile=0.401)
+    assert plan_route(route, v, energy_quantum_kwh=2) == ()
+
+
+def test_state_limit_fails_explicitly():
+    route = Route(80, 80, (station(),))
+    with pytest.raises(RuntimeError, match="max_labels"):
+        plan_route(route, vehicle(), energy_quantum_kwh=1, max_labels=1)
+
+
+def test_one_station_matches_independent_exhaustive_charge_target_oracle():
+    v = vehicle(
+        capacity_kwh=20, start_kwh=16, reserve_kwh=2,
+        consumption_kwh_per_mile=0.5, charging_efficiency=1.0,
+        max_charge_kw=20, charge_curve=(ChargeCurveBand(1.0, 20),),
+    )
+    site = station(mile=10, drive=10, power=20, price=0.5, carbon=200, overhead=0)
+    route = Route(35, 35, (site,))
+    # Arrival SOC is 11 kWh after conservative 1 kWh-quantized leg use.
+    # Enumerate every departure target independently; all three charging
+    # objectives scale with purchased energy, so the least feasible target wins.
+    arrival = 16 - math.ceil(10 * 0.5)
+    required_departure = 2 + math.ceil(25 * 0.5)
+    candidates = []
+    for target in range(arrival, 21):
+        if target - math.ceil(25 * 0.5) < 2:
+            continue
+        added = target - arrival
+        grid = added
+        candidates.append((grid * 0.5, grid * 0.2, 35 + added / 20 * 60))
+    oracle = min(candidates)
+    plans = plan_route(route, v, energy_quantum_kwh=1)
+    best = min((p.cost, p.carbon_kg, p.elapsed_minutes) for p in plans)
+    assert required_departure >= arrival
+    assert best == pytest.approx(oracle)

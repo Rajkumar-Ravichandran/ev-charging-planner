@@ -1,0 +1,19 @@
+[build-system]
+requires = []
+build-backend = "build_backend"
+backend-path = ["."]
+
+[project]
+name = "ev-charging-planner"
+version = "0.1.0"
+description = "Offline EV corridor charging planner with cost, carbon, and time Pareto tradeoffs"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+ev-charge-plan = "ev_charging_planner.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["src"]

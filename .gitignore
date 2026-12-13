@@ -1,0 +1,14 @@
+__pycache__/
+.pytest_cache/
+.venv/
+*.py[cod]
+.env
+.env.*
+!.env.example
+data/
+*.csv
+*.csv.gz
+*.jsonl
+*.parquet
+*.xlsx
+*.zip
