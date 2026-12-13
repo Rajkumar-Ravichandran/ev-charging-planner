@@ -13,7 +13,7 @@ python -m ev_charging_planner examples/demo.json
 From a source checkout, set the package path if it is not installed:
 
 ```sh
-PYTHONPATH=src python -m ev_charging_planner examples/demo.json
+PYTHONPATH=src python3 -B -m ev_charging_planner examples/demo.json
 ```
 
 From the repository root, run the offline test suite with `python -m pytest`; `pyproject.toml` adds `src/` to the import path so no package installation is needed. This command uses pytest already present in the environment and does not install or download dependencies. Runtime code and the small PEP 517 wheel backend use only Python's standard library, so `python -m pip install --no-deps .` does not need to resolve or fetch build/runtime dependencies. Tests use pytest but can be run from the checkout without installing the optional test tool.
