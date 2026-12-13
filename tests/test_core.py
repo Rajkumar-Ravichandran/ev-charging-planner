@@ -93,6 +93,14 @@ def test_state_limit_fails_explicitly():
         plan_route(route, vehicle(), energy_quantum_kwh=1, max_labels=1)
 
 
+@pytest.mark.parametrize("max_labels", [1.5, 2.0])
+def test_state_limit_requires_an_integer(max_labels):
+    route = Route(40, 40, ())
+
+    with pytest.raises(ValueError, match="positive integer"):
+        plan_route(route, vehicle(), max_labels=max_labels)
+
+
 def test_one_station_matches_independent_exhaustive_charge_target_oracle():
     v = vehicle(
         capacity_kwh=20, start_kwh=16, reserve_kwh=2,
