@@ -8,9 +8,9 @@ from typing import Iterable
 
 
 def _finite_nonnegative(name: str, value: float, *, positive: bool = False) -> None:
-    if not math.isfinite(value) or value < 0 or (positive and value == 0):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 or (positive and value == 0):
         qualifier = "positive" if positive else "non-negative"
-        raise ValueError(f"{name} must be finite and {qualifier}; got {value!r}")
+        raise ValueError(f"{name} must be a finite numeric value and {qualifier}; got {value!r}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,7 +21,7 @@ class ChargeCurveBand:
     max_power_kw: float
 
     def __post_init__(self) -> None:
-        if not math.isfinite(self.up_to_soc) or not 0 < self.up_to_soc <= 1:
+        if isinstance(self.up_to_soc, bool) or not isinstance(self.up_to_soc, (int, float)) or not math.isfinite(self.up_to_soc) or not 0 < self.up_to_soc <= 1:
             raise ValueError("charge curve SOC thresholds must be in (0, 1]")
         _finite_nonnegative("charge curve power", self.max_power_kw, positive=True)
 
@@ -39,7 +39,7 @@ class Vehicle:
     def __post_init__(self) -> None:
         for name in ("capacity_kwh", "start_kwh", "reserve_kwh", "consumption_kwh_per_mile", "max_charge_kw"):
             _finite_nonnegative(name, getattr(self, name), positive=name in {"capacity_kwh", "consumption_kwh_per_mile", "max_charge_kw"})
-        if not 0 < self.charging_efficiency <= 1 or not math.isfinite(self.charging_efficiency):
+        if isinstance(self.charging_efficiency, bool) or not isinstance(self.charging_efficiency, (int, float)) or not 0 < self.charging_efficiency <= 1 or not math.isfinite(self.charging_efficiency):
             raise ValueError("charging_efficiency must be finite and in (0, 1]")
         if not 0 <= self.reserve_kwh <= self.start_kwh <= self.capacity_kwh:
             raise ValueError("require reserve_kwh <= start_kwh <= capacity_kwh")

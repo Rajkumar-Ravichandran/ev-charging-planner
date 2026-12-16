@@ -72,6 +72,31 @@ def test_vehicle_rejects_invalid_values(kwargs):
         vehicle(**kwargs)
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"capacity_kwh": True},
+        {"charging_efficiency": True},
+    ],
+)
+def test_vehicle_and_charge_curve_reject_boolean_numeric_values(kwargs):
+    with pytest.raises(ValueError):
+        vehicle(**kwargs)
+
+
+@pytest.mark.parametrize("threshold, power", [(True, 80), (1.0, True)])
+def test_charge_curve_rejects_boolean_numeric_values(threshold, power):
+    with pytest.raises(ValueError):
+        ChargeCurveBand(threshold, power)
+
+
+def test_route_and_station_reject_boolean_numeric_values():
+    with pytest.raises(ValueError, match="finite numeric value"):
+        Route(True, 80, ())
+    with pytest.raises(ValueError, match="finite numeric value"):
+        station(price=True)
+
+
 def test_route_rejects_duplicate_ids_unsorted_sites_and_bad_time():
     with pytest.raises(ValueError, match="unique"):
         Route(100, 100, (station("x", 20, 20), station("x", 40, 40)))
