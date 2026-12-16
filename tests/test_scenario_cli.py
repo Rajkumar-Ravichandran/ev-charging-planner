@@ -42,3 +42,26 @@ def test_scenario_rejects_unknown_fields_and_nonstandard_nan(tmp_path):
     path.write_text('{"route": NaN}')
     with pytest.raises(ValueError, match="non-standard"):
         load_scenario(path)
+
+
+@pytest.mark.parametrize(
+    ("path_parts", "value"),
+    [
+        (("energy_quantum_kwh",), True),
+        (("route", "distance_miles"), False),
+        (("vehicle", "capacity_kwh"), True),
+        (("route", "stations", 0, "price_per_kwh"), True),
+        (("vehicle", "charge_curve", 0, "max_power_kw"), False),
+    ],
+)
+def test_scenario_rejects_boolean_values_for_numeric_fields(tmp_path, path_parts, value):
+    source = json.loads((ROOT / "examples" / "demo.json").read_text())
+    target = source
+    for part in path_parts[:-1]:
+        target = target[part]
+    target[path_parts[-1]] = value
+    path = tmp_path / "boolean-number.json"
+    path.write_text(json.dumps(source))
+
+    with pytest.raises(ValueError, match="JSON number"):
+        load_scenario(path)
