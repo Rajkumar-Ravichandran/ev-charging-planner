@@ -44,6 +44,14 @@ def test_scenario_rejects_unknown_fields_and_nonstandard_nan(tmp_path):
         load_scenario(path)
 
 
+def test_scenario_rejects_duplicate_keys_at_any_depth(tmp_path):
+    path = tmp_path / "duplicate.json"
+    path.write_text('{"route":{"distance_miles":1,"distance_miles":2}}')
+
+    with pytest.raises(ValueError, match="duplicate JSON key 'distance_miles'"):
+        load_scenario(path)
+
+
 def test_scenario_rejects_boolean_numeric_values(tmp_path):
     source = json.loads((ROOT / "examples" / "demo.json").read_text())
     source["vehicle"]["capacity_kwh"] = True

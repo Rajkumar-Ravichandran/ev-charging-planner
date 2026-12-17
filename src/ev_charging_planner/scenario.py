@@ -11,7 +11,11 @@ from .core import ChargeCurveBand, Route, Station, Vehicle
 
 def load_scenario(path: str | Path) -> tuple[Route, Vehicle, float]:
     with Path(path).open(encoding="utf-8") as stream:
-        data = json.load(stream, parse_constant=_reject_constant)
+        data = json.load(
+            stream,
+            parse_constant=_reject_constant,
+            object_pairs_hook=_reject_duplicate_keys,
+        )
     if not isinstance(data, dict) or set(data) != {"route", "vehicle", "energy_quantum_kwh"}:
         raise ValueError("scenario must contain exactly route, vehicle, and energy_quantum_kwh")
     route_data = data["route"]
@@ -37,3 +41,12 @@ def _keys(value: Any, expected: set[str], where: str) -> None:
 
 def _reject_constant(value: str) -> None:
     raise ValueError(f"non-standard JSON numeric constant {value!r} is not allowed")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key!r} is not allowed")
+        result[key] = value
+    return result
