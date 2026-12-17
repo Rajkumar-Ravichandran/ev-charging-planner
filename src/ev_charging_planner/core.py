@@ -187,7 +187,8 @@ def plan_route(route: Route, vehicle: Vehicle, *, energy_quantum_kwh: float = 0.
     """Return the exact Pareto frontier for the chosen conservative SOC quantum.
 
     Dominance is applied only at the same route point and accounts for remaining SOC.
-    A state-limit breach is an explicit error; labels are never silently discarded.
+    A state or charge-target expansion limit breach is an explicit error; labels are never
+    silently discarded. The limit also bounds work spent enumerating charge targets.
     """
     _finite_nonnegative("energy_quantum_kwh", energy_quantum_kwh, positive=True)
     if isinstance(max_labels, bool) or not isinstance(max_labels, int) or max_labels < 1:
@@ -205,6 +206,7 @@ def plan_route(route: Route, vehicle: Vehicle, *, energy_quantum_kwh: float = 0.
     arrivals: list[list[_Label]] = [[] for _ in nodes]
     arrivals[0].append(_Label(start_units, 0.0, 0.0, 0.0))
     generated = 1
+    expansions = 0
 
     for i, node in enumerate(nodes[:-1]):
         if not arrivals[i]:
@@ -216,6 +218,11 @@ def plan_route(route: Route, vehicle: Vehicle, *, energy_quantum_kwh: float = 0.
                 continue
             arrival_kwh = label.soc_units * quantum
             for target_units in range(label.soc_units, capacity_units + 1):
+                expansions += 1
+                if expansions > max_labels:
+                    raise RuntimeError(
+                        f"search exceeded max_labels={max_labels}; reduce energy quantum or route size"
+                    )
                 target_kwh = target_units * quantum
                 added = target_kwh - arrival_kwh
                 if added <= 1e-12:

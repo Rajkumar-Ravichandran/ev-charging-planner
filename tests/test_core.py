@@ -112,6 +112,12 @@ def test_state_limit_fails_explicitly():
         plan_route(route, vehicle(), energy_quantum_kwh=1, max_labels=1)
 
 
+def test_state_limit_bounds_charge_target_enumeration():
+    route = Route(80, 80, (station(),))
+    with pytest.raises(RuntimeError, match="max_labels=10"):
+        plan_route(route, vehicle(), energy_quantum_kwh=0.001, max_labels=10)
+
+
 @pytest.mark.parametrize("max_labels", [0, -1, 1.5, True, "2"])
 def test_max_labels_must_be_a_positive_integer(max_labels):
     with pytest.raises(ValueError, match="max_labels must be a positive integer"):
