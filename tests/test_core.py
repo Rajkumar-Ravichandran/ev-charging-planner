@@ -155,3 +155,79 @@ def test_one_station_matches_independent_exhaustive_charge_target_oracle():
     best = min((p.cost, p.carbon_kg, p.elapsed_minutes) for p in plans)
     assert required_departure >= arrival
     assert best == pytest.approx(oracle)
+
+
+def test_two_station_frontier_matches_exhaustive_charge_target_oracle():
+    from itertools import product
+
+    def dominates(a, b):
+        no_worse = all(left <= right + 1e-10 for left, right in zip(a[:3], b[:3]))
+        better = any(left < right - 1e-10 for left, right in zip(a[:3], b[:3]))
+        return no_worse and better
+
+    def exhaustive(route, v, quantum):
+        reserve = math.ceil(v.reserve_kwh / quantum - 1e-12)
+        capacity = math.floor(v.capacity_kwh / quantum + 1e-12)
+        results = []
+
+        def visit(index, soc_units, cost, carbon, charge_minutes):
+            if index == len(route.stations):
+                final_use = math.ceil(
+                    (route.distance_miles - route.stations[-1].mile)
+                    * v.consumption_kwh_per_mile / quantum - 1e-12
+                )
+                final_soc = soc_units - final_use
+                if final_soc >= reserve:
+                    results.append((cost, carbon, route.drive_minutes + charge_minutes, final_soc * quantum))
+                return
+
+            site = route.stations[index]
+            previous_mile = 0 if index == 0 else route.stations[index - 1].mile
+            leg_use = math.ceil(
+                (site.mile - previous_mile) * v.consumption_kwh_per_mile / quantum - 1e-12
+            )
+            arrival = soc_units - leg_use
+            if arrival < reserve:
+                return
+            for departure in range(arrival, capacity + 1):
+                added = (departure - arrival) * quantum
+                grid = added / v.charging_efficiency
+                power = min(v.max_charge_kw, site.max_power_kw)
+                session = 0 if added == 0 else added / power * 60 + site.overhead_minutes
+                visit(
+                    index + 1,
+                    departure,
+                    cost + grid * site.price_per_kwh,
+                    carbon + grid * site.carbon_g_per_kwh / 1000,
+                    charge_minutes + session,
+                )
+
+        visit(0, math.floor(v.start_kwh / quantum + 1e-12), 0, 0, 0)
+        frontier = []
+        for result in results:
+            if any(dominates(existing, result) for existing in frontier):
+                continue
+            frontier = [existing for existing in frontier if not dominates(result, existing)]
+            frontier.append(result)
+        return sorted(tuple(round(value, 8) for value in row) for row in frontier)
+
+    for prices in product((0.1, 0.4, 0.8), repeat=2):
+        sites = (
+            station("a", 10, 10, 30, prices[0], prices[0] * 500, 1),
+            station("b", 20, 20, 20, prices[1], (1 - prices[1]) * 500, 2),
+        )
+        route = Route(30, 30, sites)
+        v = vehicle(
+            capacity_kwh=8,
+            start_kwh=8,
+            reserve_kwh=1,
+            consumption_kwh_per_mile=0.5,
+            charging_efficiency=1.0,
+            max_charge_kw=30,
+            charge_curve=(ChargeCurveBand(1.0, 30),),
+        )
+        actual = sorted(
+            (round(plan.cost, 8), round(plan.carbon_kg, 8), round(plan.elapsed_minutes, 8), plan.destination_kwh)
+            for plan in plan_route(route, v, energy_quantum_kwh=1)
+        )
+        assert actual == exhaustive(route, v, 1)
