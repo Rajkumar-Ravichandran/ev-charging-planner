@@ -52,3 +52,13 @@ def test_scenario_rejects_boolean_numeric_values(tmp_path):
 
     with pytest.raises(ValueError, match="capacity_kwh must be a finite number"):
         load_scenario(path)
+
+
+def test_scenario_rejects_non_string_station_id_as_input_error(tmp_path):
+    source = json.loads((ROOT / "examples" / "demo.json").read_text())
+    source["route"]["stations"][0]["station_id"] = 42
+    path = tmp_path / "invalid-station-id.json"
+    path.write_text(json.dumps(source))
+
+    with pytest.raises(ValueError, match="station_id cannot be empty"):
+        load_scenario(path)

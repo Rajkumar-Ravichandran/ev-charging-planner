@@ -80,7 +80,7 @@ class Station:
     overhead_minutes: float = 0
 
     def __post_init__(self) -> None:
-        if not self.station_id.strip():
+        if not isinstance(self.station_id, str) or not self.station_id.strip():
             raise ValueError("station_id cannot be empty")
         for name in ("mile", "drive_minute", "max_power_kw", "price_per_kwh", "carbon_g_per_kwh", "overhead_minutes"):
             _finite_nonnegative(name, getattr(self, name), positive=name == "max_power_kw")
