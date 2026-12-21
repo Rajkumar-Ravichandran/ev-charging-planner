@@ -62,3 +62,20 @@ def test_scenario_rejects_non_string_station_id_as_input_error(tmp_path):
 
     with pytest.raises(ValueError, match="station_id cannot be empty"):
         load_scenario(path)
+
+
+@pytest.mark.parametrize(
+    ("section", "field", "value", "message"),
+    [
+        ("route", "stations", None, "route.stations must be an array"),
+        ("vehicle", "charge_curve", {}, "vehicle.charge_curve must be an array"),
+    ],
+)
+def test_scenario_rejects_non_array_collections(tmp_path, section, field, value, message):
+    source = json.loads((ROOT / "examples" / "demo.json").read_text())
+    source[section][field] = value
+    path = tmp_path / "invalid-array.json"
+    path.write_text(json.dumps(source))
+
+    with pytest.raises(ValueError, match=message):
+        load_scenario(path)

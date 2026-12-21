@@ -18,6 +18,10 @@ def load_scenario(path: str | Path) -> tuple[Route, Vehicle, float]:
     vehicle_data = data["vehicle"]
     _keys(route_data, {"distance_miles", "drive_minutes", "stations"}, "route")
     _keys(vehicle_data, {"capacity_kwh", "start_kwh", "reserve_kwh", "consumption_kwh_per_mile", "max_charge_kw", "charging_efficiency", "charge_curve"}, "vehicle")
+    if not isinstance(route_data["stations"], list):
+        raise ValueError("route.stations must be an array")
+    if not isinstance(vehicle_data["charge_curve"], list):
+        raise ValueError("vehicle.charge_curve must be an array")
     stations = []
     for i, station in enumerate(route_data["stations"]):
         _keys(station, {"station_id", "mile", "drive_minute", "max_power_kw", "price_per_kwh", "carbon_g_per_kwh", "overhead_minutes"}, f"stations[{i}]")
