@@ -112,6 +112,18 @@ def test_state_limit_fails_explicitly():
         plan_route(route, vehicle(), energy_quantum_kwh=1, max_labels=1)
 
 
+def test_state_limit_rejects_oversized_soc_grid_before_charge_expansion():
+    route = Route(80, 80, (station(),))
+    with pytest.raises(RuntimeError, match="max_labels=100"):
+        plan_route(route, vehicle(), energy_quantum_kwh=1e-6, max_labels=100)
+
+
+def test_state_limit_rejects_soc_grid_ratio_overflow():
+    route = Route(80, 80, (station(),))
+    with pytest.raises(RuntimeError, match="max_labels=100"):
+        plan_route(route, vehicle(), energy_quantum_kwh=1e-320, max_labels=100)
+
+
 @pytest.mark.parametrize("max_labels", [0, -1, 1.5, True, "2"])
 def test_max_labels_must_be_a_positive_integer(max_labels):
     with pytest.raises(ValueError, match="max_labels must be a positive integer"):

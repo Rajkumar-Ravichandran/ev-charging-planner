@@ -193,7 +193,12 @@ def plan_route(route: Route, vehicle: Vehicle, *, energy_quantum_kwh: float = 0.
     if isinstance(max_labels, bool) or not isinstance(max_labels, int) or max_labels < 1:
         raise ValueError("max_labels must be a positive integer")
     quantum = energy_quantum_kwh
-    capacity_units = math.floor(vehicle.capacity_kwh / quantum + 1e-12)
+    scaled_capacity = vehicle.capacity_kwh / quantum
+    if not _is_finite(scaled_capacity) or scaled_capacity > max_labels:
+        raise RuntimeError(
+            f"search exceeded max_labels={max_labels}; increase energy quantum or state limit"
+        )
+    capacity_units = math.floor(scaled_capacity + 1e-12)
     reserve_units = _ceil_units(vehicle.reserve_kwh, quantum)
     start_units = math.floor(vehicle.start_kwh / quantum + 1e-12)
     if start_units < reserve_units:
