@@ -10,6 +10,9 @@ description = "Offline EV corridor charging planner with cost, carbon, and time 
 requires-python = ">=3.12"
 dependencies = []
 
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
 [project.scripts]
 ev-charge-plan = "ev_charging_planner.cli:main"
 

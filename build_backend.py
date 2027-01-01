@@ -33,7 +33,9 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         "Metadata-Version: 2.1\n"
         f"Name: {NAME.replace('_', '-')}\n"
         f"Version: {VERSION}\n"
-        "Requires-Python: >=3.12\n\n"
+        "Requires-Python: >=3.12\n"
+        "Provides-Extra: test\n"
+        "Requires-Dist: pytest<10,>=8; extra == 'test'\n\n"
         "Offline EV corridor charging planner with cost, carbon, and time Pareto tradeoffs.\n"
     ).encode()
     files[f"{DIST_INFO}/WHEEL"] = b"Wheel-Version: 1.0\nGenerator: ev-charging-planner\nRoot-Is-Purelib: true\nTag: py3-none-any\n"

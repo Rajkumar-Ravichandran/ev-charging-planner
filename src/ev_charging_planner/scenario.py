@@ -12,6 +12,11 @@ from .core import ChargeCurveBand, Route, Station, Vehicle
 def load_scenario(path: str | Path) -> tuple[Route, Vehicle, float]:
     with Path(path).open(encoding="utf-8") as stream:
         data = json.load(stream, parse_constant=_reject_constant)
+    return parse_scenario(data)
+
+
+def parse_scenario(data: Any) -> tuple[Route, Vehicle, float]:
+    """Parse one strict scenario object from already-decoded JSON."""
     if not isinstance(data, dict) or set(data) != {"route", "vehicle", "energy_quantum_kwh"}:
         raise ValueError("scenario must contain exactly route, vehicle, and energy_quantum_kwh")
     route_data = data["route"]
