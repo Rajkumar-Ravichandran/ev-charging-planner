@@ -104,6 +104,7 @@ First-party source links and caveats are recorded in [`docs/DATA_SOURCES.md`](do
 - Benchmark small/medium/large corridor scenarios with fixed files, checksums, runtime, peak memory, and search-state counts.
 - Compare optimizer outputs against an independent brute-force oracle on seeded small networks and report frontier coverage.
 - Run sensitivity analysis for consumption, reserve, charger availability, price, carbon factor, and energy quantum. Separate data uncertainty from optimizer correctness.
+- Provide a bounded deterministic stress-case mode that tests explicit consumption, reserve, station outage, price, carbon, and power changes against a shared candidate-stop set.
 - Publish only after review; publishing is outside this task.
 
 ## Acceptance gates

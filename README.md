@@ -16,9 +16,21 @@ From a source checkout, set the package path if it is not installed:
 PYTHONPATH=src python3 -B -m ev_charging_planner examples/demo.json
 ```
 
-From the repository root, run the offline test suite with `python -m pytest`; `pyproject.toml` adds `src/` to the import path so no package installation is needed. This command uses pytest already present in the environment and does not install or download dependencies. Runtime code and the small PEP 517 wheel backend use only Python's standard library, so `python -m pip install --no-deps .` does not need to resolve or fetch build/runtime dependencies. Tests use pytest but can be run from the checkout without installing the optional test tool.
+From the repository root, create an isolated development environment and install the test extra with `python3.14 -m venv .venv` followed by `.venv/bin/python -m pip install '.[test]'`. Run tests with `.venv/bin/python -m pytest`. `pyproject.toml` adds `src/` to the import path. Runtime code and the small PEP 517 wheel backend use only Python's standard library. The test extra contains pytest only. The local backend builds wheels; it does not support editable installs.
 
 The JSON output is deterministic for the same scenario and package version. Exit code 2 indicates infeasibility or invalid input. `--output result.json` writes only to the explicit path.
+
+## Stress-case planning
+
+`examples/robust-demo.json` shows an optional worst-case analysis for explicit stress cases. Run it with:
+
+```sh
+PYTHONPATH=src python3 -B -m ev_charging_planner examples/robust-demo.json --robust
+```
+
+The planner searches every shared candidate-stop subset up to `max_stops`. Each stress case can then choose its own charge amounts and skip candidate stops. Cases can set a higher consumption multiplier or reserve, or name unavailable stations and apply price, carbon, and power multipliers. The selected objective is the maximum case cost, carbon, or elapsed time. Ties use total cost, carbon, time, then station IDs.
+
+This is a deterministic exhaustive search over the existing conservative SOC grid. `max_combinations` bounds the number of stop subsets before search starts. The existing Pareto label limit still applies inside each case. These are user-defined stress cases, not forecasts or probabilities. A robust result is conditional on the route, vehicle, station snapshot, stress cases, and energy quantum supplied by the user.
 
 ## Input contract
 
