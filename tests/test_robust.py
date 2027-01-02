@@ -1,4 +1,7 @@
+from dataclasses import replace
+import itertools
 import json
+from operator import attrgetter
 from pathlib import Path
 
 import pytest
@@ -46,6 +49,60 @@ def test_outage_can_make_all_shared_stop_sets_infeasible():
     data["stress_cases"] = [dict(data["stress_cases"][0], unavailable_station_ids=["ridge-fast"])]
     route, vehicle, quantum, cases, objective, max_stops, maximum = load_robust_scenario(data)
     assert robust_plan(route, vehicle, cases, energy_quantum_kwh=quantum, objective=objective, max_stops=max_stops, max_combinations=maximum) is None
+
+
+@pytest.mark.parametrize("objective,field", [("cost", "cost"), ("carbon", "carbon_kg"), ("time", "elapsed_minutes")])
+def test_robust_search_matches_independent_stop_subset_oracle(objective, field):
+    """Check robust selection against explicit subset and scenario enumeration."""
+    data = json.loads((ROOT / "examples/robust-demo.json").read_text())
+    route, vehicle, quantum, cases, _, max_stops, _ = load_robust_scenario(data)
+    metric = attrgetter(field)
+    candidates = []
+    for size in range(max_stops + 1):
+        for chosen in itertools.combinations(route.stations, size):
+            case_plans = []
+            for case in cases:
+                stations = tuple(
+                    replace(
+                        station,
+                        max_power_kw=station.max_power_kw * case.power_multiplier,
+                        price_per_kwh=station.price_per_kwh * case.price_multiplier,
+                        carbon_g_per_kwh=station.carbon_g_per_kwh * case.carbon_multiplier,
+                    )
+                    for station in chosen
+                    if station.station_id not in case.unavailable_station_ids
+                )
+                scenario_route = type(route)(route.distance_miles, route.drive_minutes, stations)
+                scenario_vehicle = replace(
+                    vehicle,
+                    consumption_kwh_per_mile=vehicle.consumption_kwh_per_mile * case.consumption_multiplier,
+                    reserve_kwh=vehicle.reserve_kwh if case.reserve_kwh is None else case.reserve_kwh,
+                )
+                plans = plan_route(scenario_route, scenario_vehicle, energy_quantum_kwh=quantum)
+                if not plans:
+                    break
+                case_plans.append(min(plans, key=lambda plan: (metric(plan), plan.cost, plan.carbon_kg, plan.elapsed_minutes)))
+            if len(case_plans) != len(cases):
+                continue
+            selected_ids = tuple(station.station_id for station in chosen)
+            key = (
+                max(metric(plan) for plan in case_plans),
+                sum(plan.cost for plan in case_plans),
+                sum(plan.carbon_kg for plan in case_plans),
+                sum(plan.elapsed_minutes for plan in case_plans),
+                selected_ids,
+            )
+            candidates.append((key, selected_ids, case_plans))
+
+    expected_key, expected_ids, expected_plans = min(candidates, key=lambda row: row[0])
+    actual = robust_plan(
+        route, vehicle, cases, energy_quantum_kwh=quantum,
+        objective=objective, max_stops=max_stops, max_combinations=8,
+    )
+    assert actual is not None
+    assert actual.selected_stations == expected_ids
+    assert actual.worst_case_value == pytest.approx(expected_key[0])
+    assert [item.plan for item in actual.case_plans] == expected_plans
 
 
 @pytest.mark.parametrize(
